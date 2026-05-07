@@ -1,0 +1,382 @@
+local Rayfield = loadstring(game:HttpGet("https://sirius.menu/rayfield"))()
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+
+local LocalPlayer = Players.LocalPlayer
+
+local Window = Rayfield:CreateWindow({
+    Name = "Flee The Facility | Void Script",
+    LoadingTitle = "Void Script",
+    LoadingSubtitle = "by BrayserX",
+    ConfigurationSaving = {
+        Enabled = false
+    }
+})
+
+local selectedPlayer = nil
+local selectedComputer = nil
+local computers = {}
+
+local speedEnabled = false
+local jumpEnabled = false
+local noclipEnabled = false
+
+local walkSpeed = 16
+local jumpPower = 50
+
+local TeleportTab = Window:CreateTab("Teleport")
+local PlayerTab = Window:CreateTab("Player")
+local ESPTab = Window:CreateTab("ESP")
+local CreatorTab = Window:CreateTab("Creator")
+
+local function TP(cf)
+    local char = LocalPlayer.Character
+    if not char then return end
+
+    local hrp = char:FindFirstChild("HumanoidRootPart")
+    if not hrp then return end
+
+    hrp.CFrame = cf
+end
+
+local function RemoveESP(obj)
+    if obj and obj:FindFirstChild("ESP") then
+        obj.ESP:Destroy()
+    end
+end
+
+local function ESP(obj, color)
+    if not obj then return end
+
+    local h = obj:FindFirstChild("ESP")
+
+    if not h then
+        h = Instance.new("Highlight")
+        h.Name = "ESP"
+        h.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+        h.Parent = obj
+    end
+
+    h.FillColor = color
+    h.OutlineColor = color
+end
+
+local PlayerDropdown = TeleportTab:CreateDropdown({
+    Name = "Select Player",
+    Options = {},
+    CurrentOption = {},
+    MultipleOptions = false,
+
+    Callback = function(option)
+        selectedPlayer = typeof(option) == "table" and option[1] or option
+    end
+})
+
+TeleportTab:CreateButton({
+    Name = "TP to Player",
+
+    Callback = function()
+        local plr = Players:FindFirstChild(selectedPlayer)
+
+        if plr and plr.Character and plr.Character:FindFirstChild("HumanoidRootPart") then
+            TP(plr.Character.HumanoidRootPart.CFrame + Vector3.new(0,5,0))
+        end
+    end
+})
+
+TeleportTab:CreateSection("Computers")
+
+local ComputerDropdown = TeleportTab:CreateDropdown({
+    Name = "Select Computer",
+    Options = {},
+    CurrentOption = {},
+    MultipleOptions = false,
+
+    Callback = function(option)
+        local value = typeof(option) == "table" and option[1] or option
+        local num = tonumber(string.match(value, "%d+"))
+
+        if num and computers[num] then
+            selectedComputer = computers[num]
+        end
+    end
+})
+
+TeleportTab:CreateButton({
+    Name = "TP to Computer",
+
+    Callback = function()
+        if not selectedComputer then return end
+
+        local char = LocalPlayer.Character
+        if not char then return end
+
+        local hrp = char:FindFirstChild("HumanoidRootPart")
+        if not hrp then return end
+
+        hrp.CFrame =
+            selectedComputer.CFrame
+            * CFrame.new(0,0,-4)
+            * CFrame.Angles(0, math.rad(180), 0)
+    end
+})
+
+task.spawn(function()
+    while task.wait(2) do
+        local playerList = {}
+
+        for _, p in ipairs(Players:GetPlayers()) do
+            if p ~= LocalPlayer then
+                table.insert(playerList, p.Name)
+            end
+        end
+
+        PlayerDropdown:Refresh(playerList)
+
+        table.clear(computers)
+
+        local compNames = {}
+        local count = 1
+
+        for _, v in ipairs(workspace:GetDescendants()) do
+            if v:IsA("Model") and v.Name == "ComputerTable" then
+                local base = v:FindFirstChildWhichIsA("BasePart", true)
+
+                if base then
+                    computers[count] = base
+                    table.insert(compNames, "Computer " .. count)
+                    count += 1
+                end
+            end
+        end
+
+        ComputerDropdown:Refresh(compNames)
+    end
+end)
+
+PlayerTab:CreateToggle({
+    Name = "Noclip",
+    CurrentValue = false,
+
+    Callback = function(v)
+        noclipEnabled = v
+    end
+})
+
+PlayerTab:CreateToggle({
+    Name = "Speed",
+    CurrentValue = false,
+
+    Callback = function(v)
+        speedEnabled = v
+    end
+})
+
+PlayerTab:CreateSlider({
+    Name = "WalkSpeed",
+    Range = {16,200},
+    Increment = 1,
+    CurrentValue = 16,
+
+    Callback = function(v)
+        walkSpeed = v
+    end
+})
+
+PlayerTab:CreateToggle({
+    Name = "Jump",
+    CurrentValue = false,
+
+    Callback = function(v)
+        jumpEnabled = v
+    end
+})
+
+PlayerTab:CreateSlider({
+    Name = "JumpPower",
+    Range = {50,300},
+    Increment = 1,
+    CurrentValue = 50,
+
+    Callback = function(v)
+        jumpPower = v
+    end
+})
+
+ESPTab:CreateToggle({
+    Name = "ESP Hunter",
+    CurrentValue = false,
+
+    Callback = function(v)
+        _G.HunterESP = v
+
+        if v then
+            task.spawn(function()
+                while _G.HunterESP do
+                    for _, p in ipairs(Players:GetPlayers()) do
+                        if p.Character then
+                            if p.Character:FindFirstChild("Hammer") then
+                                ESP(p.Character, Color3.fromRGB(255,0,0))
+                            else
+                                RemoveESP(p.Character)
+                            end
+                        end
+                    end
+
+                    task.wait(5)
+                end
+            end)
+        else
+            for _, p in ipairs(Players:GetPlayers()) do
+                if p.Character then
+                    RemoveESP(p.Character)
+                end
+            end
+        end
+    end
+})
+
+ESPTab:CreateToggle({
+    Name = "ESP Players",
+    CurrentValue = false,
+
+    Callback = function(v)
+        _G.PlayerESP = v
+
+        if v then
+            task.spawn(function()
+                while _G.PlayerESP do
+                    for _, p in ipairs(Players:GetPlayers()) do
+                        if p ~= LocalPlayer and p.Character then
+                            if not p.Character:FindFirstChild("Hammer") then
+                                ESP(p.Character, Color3.fromRGB(0,255,0))
+                            end
+                        end
+                    end
+
+                    task.wait(5)
+                end
+            end)
+        else
+            for _, p in ipairs(Players:GetPlayers()) do
+                if p.Character then
+                    RemoveESP(p.Character)
+                end
+            end
+        end
+    end
+})
+
+ESPTab:CreateToggle({
+    Name = "ESP Computer",
+    CurrentValue = false,
+
+    Callback = function(v)
+        _G.ComputerESP = v
+
+        if v then
+            task.spawn(function()
+                while _G.ComputerESP do
+                    for _, o in ipairs(workspace:GetDescendants()) do
+                        if o:IsA("Model") and o.Name == "ComputerTable" then
+                            ESP(o, Color3.fromRGB(0,191,255))
+                        end
+                    end
+
+                    task.wait(5)
+                end
+            end)
+        else
+            for _, o in ipairs(workspace:GetDescendants()) do
+                if o:IsA("Model") and o.Name == "ComputerTable" then
+                    RemoveESP(o)
+                end
+            end
+        end
+    end
+})
+
+ESPTab:CreateToggle({
+    Name = "ESP Exit Door",
+    CurrentValue = false,
+
+    Callback = function(v)
+        _G.ExitESP = v
+
+        if v then
+            task.spawn(function()
+                while _G.ExitESP do
+                    for _, o in ipairs(workspace:GetDescendants()) do
+                        if o.Name == "ExitDoor" or o.Name == "Exit" then
+                            ESP(o, Color3.fromRGB(255,255,0))
+                        end
+                    end
+
+                    task.wait(5)
+                end
+            end)
+        else
+            for _, o in ipairs(workspace:GetDescendants()) do
+                RemoveESP(o)
+            end
+        end
+    end
+})
+
+ESPTab:CreateToggle({
+    Name = "ESP Frozen Pod",
+    CurrentValue = false,
+
+    Callback = function(v)
+        _G.PodESP = v
+
+        if v then
+            task.spawn(function()
+                while _G.PodESP do
+                    for _, o in ipairs(workspace:GetDescendants()) do
+                        if o.Name == "FrozenPod" or o.Name == "FreezePod" then
+                            ESP(o, Color3.fromRGB(0,255,255))
+                        end
+                    end
+
+                    task.wait(5)
+                end
+            end)
+        else
+            for _, o in ipairs(workspace:GetDescendants()) do
+                RemoveESP(o)
+            end
+        end
+    end
+})
+
+CreatorTab:CreateLabel("Script by BrayserX")
+
+CreatorTab:CreateButton({
+    Name = "Copy Discord",
+
+    Callback = function()
+        setclipboard("https://discord.gg/ZQswRVxjy5")
+    end
+})
+
+RunService.Stepped:Connect(function()
+    local char = LocalPlayer.Character
+    if not char then return end
+
+    local hum = char:FindFirstChildOfClass("Humanoid")
+
+    if hum then
+        hum.WalkSpeed = speedEnabled and walkSpeed or 16
+        hum.JumpPower = jumpEnabled and jumpPower or 50
+    end
+
+    if noclipEnabled then
+        for _, v in ipairs(char:GetDescendants()) do
+            if v:IsA("BasePart") then
+                v.CanCollide = false
+            end
+        end
+    end
+end)
